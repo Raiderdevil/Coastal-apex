@@ -1,4 +1,3 @@
-pwd && ls
 <!doctype html>
 <html lang="en">
 <head>
@@ -108,16 +107,19 @@ function roadPoint(t){return curve.getPointAt(clamp(t,0,1));}
 function roadFrame(t){const idx=Math.round(clamp(t,0,1)*divisions);return {p:roadPoint(t),n:frames.normals[idx],b:frames.binormals[idx],tangent:frames.tangents[idx]};}
 
 // Center dashes, edge lines, guardrails and roadside poles follow the route.
-function stripAt(t,offset,width,mat){const f=roadFrame(t),p=f.p.clone().addScaledVector(f.n,offset);const m=new THREE.Mesh(new THREE.BoxGeometry(width,.035,2.4),mat);m.position.copy(p);m.position.y+=.02;m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.tangent);m.receiveShadow=true;scene.add(m);}
-for(let i=0;i<600;i++){let t=i/600;if(i%2===0)stripAt(t,0,.16,whiteMat);stripAt(t,-roadWidth*.47,.13,yellowMat);stripAt(t,roadWidth*.47,.13,yellowMat);}
+function addRoadStrips(offset,width,mat,every=1){const count=Math.ceil(600/every),mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(width,.035,2.4),mat,count),dummy=new THREE.Object3D();let n=0;for(let i=0;i<600;i+=every){const f=roadFrame(i/600);dummy.position.copy(f.p).addScaledVector(f.n,offset);dummy.position.y+=.02;dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.tangent);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix);}mesh.count=n;mesh.receiveShadow=true;scene.add(mesh);}
+addRoadStrips(0,.16,whiteMat,2);addRoadStrips(-roadWidth*.47,.13,yellowMat);addRoadStrips(roadWidth*.47,.13,yellowMat);
 for(const side of [-1,1]){
  const railPts=[];for(let i=0;i<=300;i++){let f=roadFrame(i/300),p=f.p.clone().addScaledVector(f.n,side*8.7);p.y+=.85;railPts.push(p);}
  const rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts),700,.075,7,false),metalMat);rail.castShadow=true;scene.add(rail);
- for(let i=0;i<=150;i++){let f=roadFrame(i/150),p=f.p.clone().addScaledVector(f.n,side*8.7);const post=new THREE.Mesh(new THREE.BoxGeometry(.12,1.2,.12),metalMat);post.position.set(p.x,.55,p.z);post.castShadow=true;scene.add(post);}
+ const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,1.2,.12),metalMat,151),dummy=new THREE.Object3D();for(let i=0;i<=150;i++){const f=roadFrame(i/150),p=f.p.clone().addScaledVector(f.n,side*8.7);dummy.position.set(p.x,.55,p.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 }
 const trunkMat=new THREE.MeshStandardMaterial({color:0x594333,roughness:1}),leafMats=[0x294c3d,0x3d6248,0x58734a].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
-function tree(x,y,z,s=1){const g=new THREE.Group();const tr=new THREE.Mesh(new THREE.CylinderGeometry(.13*s,.22*s,2.4*s,7),trunkMat);tr.position.y=1.2*s;tr.castShadow=true;g.add(tr);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.2-i*.18)*s,2.5*s,8),leafMats[i]);crown.position.y=(2.5+i*.62)*s;crown.castShadow=true;g.add(crown);}g.position.set(x,y,z);scene.add(g);}
-for(let i=0;i<230;i++){const t=(i%115)/115,f=roadFrame(t),side=i<115?-1:1,p=f.p.clone().addScaledVector(f.n,side*(18+Math.random()*28));tree(p.x,0,p.z,.65+Math.random()*.9);}
+const treeCount=230,treeDummy=new THREE.Object3D();
+const trunkInstances=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.22,2.4,7),trunkMat,treeCount);
+const crownInstances=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.ConeGeometry(1.2-i*.18,2.5,8),leafMats[i],treeCount));
+for(let i=0;i<treeCount;i++){const t=(i%115)/115,f=roadFrame(t),side=i<115?-1:1,p=f.p.clone().addScaledVector(f.n,side*(18+Math.random()*28)),scale=.65+Math.random()*.9;treeDummy.position.set(p.x,1.2*scale,p.z);treeDummy.scale.setScalar(scale);treeDummy.rotation.set(0,0,0);treeDummy.updateMatrix();trunkInstances.setMatrixAt(i,treeDummy.matrix);for(let j=0;j<3;j++){treeDummy.position.set(p.x,(2.5+j*.62)*scale,p.z);treeDummy.updateMatrix();crownInstances[j].setMatrixAt(i,treeDummy.matrix);}}
+trunkInstances.castShadow=true;scene.add(trunkInstances);crownInstances.forEach(m=>{m.castShadow=true;scene.add(m);});
 const mountainMat=[0x667d7b,0x536c70,0x71847c].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
 for(let i=0;i<34;i++){const side=i%2?1:-1,x=side*(90+Math.random()*180),z=-Math.random()*1100-30,h=35+Math.random()*100;const m=new THREE.Mesh(new THREE.ConeGeometry(25+Math.random()*45,h,6),mountainMat[i%3]);m.position.set(x,h*.48-5,z);m.rotation.y=Math.random()*3;m.castShadow=true;scene.add(m);}
 const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,18),new THREE.MeshBasicMaterial({color:0x9cc8d6,side:THREE.BackSide}));scene.add(sky);
@@ -144,6 +146,8 @@ const rightFender=box(body,.17,.44,1.48,paintMat,1.01,.88,-1.35);
 const leftDoor=box(body,.12,.54,1.35,paintMat,-.99,1.18,.42);
 const rightDoor=box(body,.12,.54,1.35,paintMat,.99,1.18,.42);
 const windshield=box(body,1.56,.62,.045,glassMat,0,1.55,-.78);windshield.rotation.x=-.22;
+const dashboard=box(body,1.55,.16,.48,darkMat,0,1.19,-.48);dashboard.rotation.x=-.08;
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.27,.035,10,28),metalMat);steeringWheel.position.set(0,1.38,-.48);body.add(steeringWheel);
 const rearGlass=box(body,1.5,.58,.045,glassMat,0,1.54,1.05);rearGlass.rotation.x=.22;
 const headL=box(body,.36,.12,.06,glowMat,-.63,.96,-2.23),headR=headL.clone();headR.position.x=.63;body.add(headR);
 const tailL=box(body,.42,.13,.06,tailMat,-.65,.95,2.23),tailR=tailL.clone();tailR.position.x=.65;body.add(tailR);
@@ -224,15 +228,15 @@ function update(dt){controls();const s=state;
  s.speed=clamp(s.speed,-12,maxSpeed);
  const ratio=gearRatios[s.gear]||3.1;s.rpm=clamp(900+Math.abs(s.speed)*ratio*finalDrive*38,900,7600);
  if(!manual){if(s.rpm>6900&&s.gear<6)s.gear++;if(s.rpm<2600&&s.gear>1)s.gear--;}
- const steerTarget=s.steer*(.52/(1+Math.abs(s.speed)*.035));s.steerAngle=lerp(s.steerAngle||0,steerTarget,1-Math.exp(-7*dt));
- const grip=surface*(hand?.56:1)*(1-clamp(Math.abs(s.speed)*.002,0,.22));
- const yawRate=s.steerAngle*s.speed*.42*grip;s.yaw-=yawRate*dt;
+ const steerLimit=lerp(.42,.12,clamp(Math.abs(s.speed)/75,0,1));const steerTarget=s.steer*steerLimit;s.steerAngle=lerp(s.steerAngle||0,steerTarget,1-Math.exp(-5.5*dt));
+ const grip=surface*(hand?.72:1)*(1-clamp(Math.abs(s.speed)*.0015,0,.18));
+ const wheelbase=2.85;const yawRate=clamp(s.speed*Math.tan(s.steerAngle)/wheelbase,-10/Math.max(8,Math.abs(s.speed)),10/Math.max(8,Math.abs(s.speed)))*grip;s.yaw-=yawRate*dt;
  s.slip=clamp(Math.abs(s.steerAngle*s.speed)*.12+(hand&&Math.abs(s.steer)>.1?.5:0),0,1);
  const forward=new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw));s.pos.addScaledVector(forward,s.speed*dt);
  // Keep gravity and suspension responsive; road height follows the sampled highway.
  const targetY=roadInfo.f?roadInfo.f.p.y+.16:0;s.vertical=lerp(s.vertical,(targetY-s.pos.y)*8,Math.min(1,dt*5));s.pos.y+=s.vertical*dt;
  s.pitch=lerp(s.pitch,(s.brake*.09-s.throttle*.035)*Math.min(1,Math.abs(s.speed)/12),dt*4);
- s.roll=lerp(s.roll,-s.steerAngle*s.speed*.13,dt*3);
+ const lateralG=Math.abs(yawRate*s.speed);const rollTarget=-Math.sign(s.steerAngle)*Math.min(.075,lateralG*.006);s.roll=lerp(s.roll,rollTarget,1-Math.exp(-4*dt));
  car.position.copy(s.pos);car.rotation.set(s.pitch,s.yaw,s.roll,'YXZ');
  wheels.forEach(w=>{if(w.front)w.pivot.rotation.y=-s.steerAngle*1.35;w.tire.rotation.x-=s.speed*dt*2.1;});
  brakeLights.forEach(m=>m.material.color.setHex(s.brake>0?0xff160d:0xff281b));
@@ -249,11 +253,11 @@ function updateCamera(dt){
  const s=state;
  let target,look;
  if(cameraMode===2){
-  target=car.localToWorld(new THREE.Vector3(0,1.53,.38));
-  look=car.localToWorld(new THREE.Vector3(0,1.48,-35));
+  target=car.localToWorld(new THREE.Vector3(0,1.58,-.18));
+  look=car.localToWorld(new THREE.Vector3(0,1.52,-35));
   camera.position.copy(target);
   camera.lookAt(look);
-  camera.fov=72;
+  camera.fov=78;
  }else{
   if(cameraMode===0){
    const back=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw));
@@ -275,7 +279,7 @@ function updateCamera(dt){
 function updateParticles(dt){let i=0;for(let p=particles.length-1;p>=0;p--){const q=particles[p];q.life-=dt;q.v.y-=12*dt;q.p.addScaledVector(q.v,dt);if(q.life<=0){particles.splice(p,1);continue;}particlePositions[i++*3]=q.p.x;particlePositions[(i-1)*3+1]=q.p.y;particlePositions[(i-1)*3+2]=q.p.z;}particleGeo.setDrawRange(0,i);particleGeo.attributes.position.needsUpdate=true;particleMat.opacity=.9;}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.033,(now-last)/1000||.016);last=now;elapsed+=dt;if(started)update(dt);else{camera.position.set(0,7,15);camera.lookAt(0,0,0);}renderer.render(scene,camera);}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.1:1.5));});
 </script>
 </body>
 </html>
