@@ -209,15 +209,15 @@ function switchCamera(){cameraMode=(cameraMode+1)%3;$('cameraLabel').textContent
 function controls(){let gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;state.throttle=gas?1:0;state.brake=brake?1:0;state.steer=(right?1:0)-(left?1:0);hand=!!keys.Space;}
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const set=v=>{if(k==='camera'){if(v)switchCamera();return;}if(k==='gas')keys.KeyW=v;if(k==='brake')keys.KeyS=v;if(k==='left')keys.KeyA=v;if(k==='right')keys.KeyD=v;if(k==='hand')keys.Space=v;b.classList.toggle('active',v);};b.addEventListener('pointerdown',e=>{e.preventDefault();set(true);b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',()=>set(false));b.addEventListener('pointercancel',()=>set(false));b.addEventListener('lostpointercapture',()=>set(false));});
 $('play').addEventListener('click',()=>{raceStartedAt=performance.now();raceElapsed=0;nextCheckpoint=0;raceFinished=false;started=true;initAudio();if(audio&&audio.state==='suspended')audio.resume();$('overlay').style.opacity='0';setTimeout(()=>$('overlay').style.display='none',520);});
-function closestRoad(pos){let best=1e9,bestT=0,bestF=null;for(let i=0;i<=90;i++){let t=i/180,p=roadPoint(t),d=p.distanceToSquared(pos);if(d<best){best=d;bestT=t;bestF=roadFrame(t);}}return {d:Math.sqrt(best),t:bestT,f:bestF};}
+function closestRoad(pos){let best=1e9,bestT=0,bestF=null;for(let i=0;i<=60;i++){let t=i/60,p=roadPoint(t),d=p.distanceToSquared(pos);if(d<best){best=d;bestT=t;bestF=roadFrame(t);}}return {d:Math.sqrt(best),t:bestT,f:bestF};}
 let last=performance.now(),elapsed=0;
 function update(dt){controls();const s=state;
  const gearRatios=[0,3.1,2.15,1.55,1.18,.92,.74],finalDrive=3.7;
  const roadInfo=closestRoad(s.pos),off=roadInfo.d>roadWidth*.5;updateRace(roadInfo.t);
  const surface=off?(roadInfo.d>roadWidth*.5+4?.42:.72):1;
- const wheelSpeed=Math.abs(s.speed),maxSpeed=74;
+ const wheelSpeed=Math.abs(s.speed),maxSpeed=90;
  const torque=(s.rpm<6200?1:clamp(1-(s.rpm-6200)/1800,.3,1))*s.throttle;
- const accel=torque*9.8/(1+Math.max(0,s.gear-1)*.08)*surface;
+ const accel=torque*14.5/(1+Math.max(0,s.gear-1)*.05)*surface;
  const braking=s.brake*17;
  s.speed+= (accel-braking-Math.sign(s.speed)*(.6+wheelSpeed*.018))*dt;
  if(!s.throttle&&!s.brake)s.speed*=Math.pow(.985,dt*60);
@@ -245,11 +245,32 @@ function update(dt){controls();const s=state;
  updateCamera(dt);updateParticles(dt);updateAudio(s.rpm,Math.abs(s.speed),s.throttle,s.slip);
  $('speed').textContent=String(Math.round(Math.abs(s.speed)*3.6)).padStart(3,'0');$('rpmText').textContent=Math.round(s.rpm);$('gear').textContent=s.gear;$('rpm').style.width=(s.rpm/7600*100)+'%';$('damageText').textContent=`BODY: ${Math.round(damage)}% DAMAGE`;$('damageMark').setAttribute('d',damage>0?'M48 18 L66 31 L58 43 M92 19 L77 35 L89 50':'');
 }
-function updateCamera(dt){const s=state;let target,look;if(cameraMode===0){const back=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw));target=s.pos.clone().addScaledVector(back,8.5).add(new THREE.Vector3(0,4.1,0));look=s.pos.clone().add(new THREE.Vector3(0,1.1,0)).addScaledVector(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),5);}
- else if(cameraMode===1){target=s.pos.clone().add(new THREE.Vector3(0,1.45,0)).add(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).multiplyScalar(.8));look=target.clone().add(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).multiplyScalar(18));}
- else{target=s.pos.clone().add(new THREE.Vector3(0,1.65,0)).add(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).multiplyScalar(.25));look=target.clone().add(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).multiplyScalar(20));}
- target.x+=(Math.random()-.5)*impactShake;target.y+=(Math.random()-.5)*impactShake;camera.position.lerp(target,1-Math.exp(-4.5*dt));camera.lookAt(look);
- const fov=68+Math.abs(s.speed)*.23;camera.fov=lerp(camera.fov,fov,dt*2);camera.updateProjectionMatrix();
+function updateCamera(dt){
+ const s=state;
+ let target,look;
+ if(cameraMode===2){
+  target=car.localToWorld(new THREE.Vector3(0,1.53,.38));
+  look=car.localToWorld(new THREE.Vector3(0,1.48,-35));
+  camera.position.copy(target);
+  camera.lookAt(look);
+  camera.fov=72;
+ }else{
+  if(cameraMode===0){
+   const back=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw));
+   target=s.pos.clone().addScaledVector(back,8.5).add(new THREE.Vector3(0,4.1,0));
+   look=s.pos.clone().add(new THREE.Vector3(0,1.1,0))
+    .addScaledVector(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),5);
+  }else{
+   target=car.localToWorld(new THREE.Vector3(0,1.62,-1.05));
+   look=car.localToWorld(new THREE.Vector3(0,1.5,-25));
+  }
+  target.x+=(Math.random()-.5)*impactShake;
+  target.y+=(Math.random()-.5)*impactShake;
+  camera.position.lerp(target,1-Math.exp(-7*dt));
+  camera.lookAt(look);
+  camera.fov=68+Math.min(10,Math.abs(s.speed)*.12);
+ }
+ camera.updateProjectionMatrix();
 }
 function updateParticles(dt){let i=0;for(let p=particles.length-1;p>=0;p--){const q=particles[p];q.life-=dt;q.v.y-=12*dt;q.p.addScaledVector(q.v,dt);if(q.life<=0){particles.splice(p,1);continue;}particlePositions[i++*3]=q.p.x;particlePositions[(i-1)*3+1]=q.p.y;particlePositions[(i-1)*3+2]=q.p.z;}particleGeo.setDrawRange(0,i);particleGeo.attributes.position.needsUpdate=true;particleMat.opacity=.9;}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.033,(now-last)/1000||.016);last=now;elapsed+=dt;if(started)update(dt);else{camera.position.set(0,7,15);camera.lookAt(0,0,0);}renderer.render(scene,camera);}
