@@ -137,7 +137,12 @@ const body=new THREE.Group();car.add(body);
 function box(parent,w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d,3,2,4),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 const chassis=box(body,2.02,.48,4.35,darkMat,0,.78,0);
 const hood=box(body,1.94,.24,1.28,paintMat,0,1.04,-1.42);
-const cabin=box(body,1.62,.76,1.92,glassMat,0,1.53,.18);
+const cabin=new THREE.Group();body.add(cabin);
+const sideGlassL=box(cabin,.035,.52,1.55,glassMat,-.805,1.57,.18),sideGlassR=sideGlassL.clone();sideGlassR.position.x=.805;cabin.add(sideGlassR);
+for(const x of [-.78,.78]){box(cabin,.11,.72,.13,paintMat,x,1.56,-.72);box(cabin,.11,.72,.13,paintMat,x,1.56,.96);}
+const seatMat=new THREE.MeshStandardMaterial({color:0x171c20,roughness:.82});
+for(const x of [-.43,.43]){box(cabin,.48,.62,.48,seatMat,x,1.18,.36);box(cabin,.48,.18,.16,seatMat,x,1.55,.52);}
+box(cabin,1.45,.08,.24,darkMat,0,1.08,.88);
 const roof=box(body,1.55,.12,1.18,paintMat,0,1.96,.18);
 const frontBumper=box(body,2.08,.22,.24,paintMat,0,.63,-2.22);
 const rearBumper=box(body,2.08,.22,.24,paintMat,0,.63,2.22);
@@ -149,6 +154,13 @@ const windshield=box(body,1.56,.62,.045,glassMat,0,1.55,-.78);windshield.rotatio
 const dashboard=box(body,1.55,.16,.48,darkMat,0,1.19,-.48);dashboard.rotation.x=-.08;
 const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.27,.035,10,28),metalMat);steeringWheel.position.set(0,1.38,-.48);body.add(steeringWheel);
 const rearGlass=box(body,1.5,.58,.045,glassMat,0,1.54,1.05);rearGlass.rotation.x=.22;
+for(const side of [-1,1]){const mirror=box(body,.24,.13,.32,paintMat,side*1.02,1.52,-.55);mirror.rotation.y=side*.16;box(body,.12,.09,.34,darkMat,side*1.01,.56,.02);}
+box(body,1.25,.22,.055,darkMat,0,.79,-2.255);
+box(body,1.9,.07,.28,darkMat,0,.48,-2.28);
+box(body,1.9,.08,.28,darkMat,0,.48,2.27);
+box(body,1.72,.09,.18,paintMat,0,1.36,2.05);
+for(const x of [-.68,.68]){const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.16,12),metalMat);exhaust.rotation.x=Math.PI/2;exhaust.position.set(x,.59,2.29);body.add(exhaust);}
+box(body,.62,.035,.38,darkMat,0,1.17,-1.38);
 const headL=box(body,.36,.12,.06,glowMat,-.63,.96,-2.23),headR=headL.clone();headR.position.x=.63;body.add(headR);
 const tailL=box(body,.42,.13,.06,tailMat,-.65,.95,2.23),tailR=tailL.clone();tailR.position.x=.65;body.add(tailR);
 const wheels=[];
@@ -219,10 +231,10 @@ function update(dt){controls();const s=state;
  const gearRatios=[0,3.1,2.15,1.55,1.18,.92,.74],finalDrive=3.7;
  const roadInfo=closestRoad(s.pos),off=roadInfo.d>roadWidth*.5;updateRace(roadInfo.t);
  const surface=off?(roadInfo.d>roadWidth*.5+4?.42:.72):1;
- const wheelSpeed=Math.abs(s.speed),maxSpeed=90;
+ const wheelSpeed=Math.abs(s.speed),maxSpeed=96;
  const torque=(s.rpm<6200?1:clamp(1-(s.rpm-6200)/1800,.3,1))*s.throttle;
- const accel=torque*14.5/(1+Math.max(0,s.gear-1)*.05)*surface;
- const braking=s.brake*17;
+ const accel=torque*22/(1+Math.max(0,s.gear-1)*.035)*surface;
+ const braking=s.brake*21;
  s.speed+= (accel-braking-Math.sign(s.speed)*(.6+wheelSpeed*.018))*dt;
  if(!s.throttle&&!s.brake)s.speed*=Math.pow(.985,dt*60);
  s.speed=clamp(s.speed,-12,maxSpeed);
@@ -253,8 +265,8 @@ function updateCamera(dt){
  const s=state;
  let target,look;
  if(cameraMode===2){
-  target=car.localToWorld(new THREE.Vector3(0,1.58,-.18));
-  look=car.localToWorld(new THREE.Vector3(0,1.52,-35));
+  target=car.localToWorld(new THREE.Vector3(0,1.57,-.38));
+  look=car.localToWorld(new THREE.Vector3(0,1.48,-45));
   camera.position.copy(target);
   camera.lookAt(look);
   camera.fov=78;
