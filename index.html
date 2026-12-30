@@ -211,11 +211,11 @@ function crunch(power){if(!audio)return;const n=audio.createBufferSource(),len=.
 const state={pos:roadPoint(.015).clone().add(new THREE.Vector3(0,.2,0)),yaw:0,speed:0,steer:0,throttle:0,brake:0,gear:1,rpm:900,slip:0,vertical:0,pitch:0,roll:0};
 const keys={};let hand=false,started=false,manual=false,cameraMode=0;
 const cameraNames=['CHASE CAMERA','HOOD CAMERA','COCKPIT CAMERA'];
-const checkpointTs=[.19,.38,.57,.76,.91];let nextCheckpoint=0,raceStartedAt=0,raceElapsed=0,raceFinished=false,bestTime=Number(localStorage.getItem('coastalApexBest')||0);
-const checkpointGates=checkpointTs.map((t)=>{const f=roadFrame(t),g=new THREE.Mesh(new THREE.TorusGeometry(7,.13,8,48,Math.PI),new THREE.MeshStandardMaterial({color:0x62e7ee,emissive:0x145c65,emissiveIntensity:1.2,metalness:.45,roughness:.25}));g.position.copy(f.p).add(new THREE.Vector3(0,.12,0));g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.tangent);scene.add(g);return g;});
+const checkpointTs=[.19,.38,.57,.76,.91];let nextCheckpoint=0,raceStartedAt=0,raceElapsed=0,raceFinished=false,previousRaceT=.015,bestTime=Number(localStorage.getItem('coastalApexBest')||0);
+const checkpointGates=checkpointTs.map((t)=>{const f=roadFrame(t),g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0x62e7ee,emissive:0x145c65,emissiveIntensity:1.5,metalness:.45,roughness:.25});for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.28,4.8,.32),m);post.position.set(side*(roadWidth*.5+.25),2.4,0);g.add(post);}const bar=new THREE.Mesh(new THREE.BoxGeometry(roadWidth+1.2,.32,.38),m);bar.position.set(0,4.8,0);g.add(bar);const light=new THREE.PointLight(0x62e7ee,2,18);light.position.set(0,4.2,0);g.add(light);g.position.copy(f.p);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.tangent);scene.add(g);return g;});
 function formatTime(t){const m=Math.floor(t/60),sec=t%60;return String(m).padStart(2,'0')+':'+sec.toFixed(1).padStart(4,'0');}
-function updateRace(t,distance){if(raceFinished)return;raceElapsed=(performance.now()-raceStartedAt)/1000;$('raceTime').textContent=formatTime(raceElapsed);if(nextCheckpoint<checkpointTs.length&&t>=checkpointTs[nextCheckpoint]&&t<checkpointTs[nextCheckpoint]+.025&&distance<roadWidth*.65){nextCheckpoint++;$('checkpointText').textContent='CHECKPOINT '+nextCheckpoint+' / 5';$('raceFill').style.width=(nextCheckpoint/5*100)+'%';checkpointGates[nextCheckpoint-1].material.color.setHex(0x79ffad);checkpointGates[nextCheckpoint-1].material.emissive.setHex(0x236b3d);$('toast').textContent=nextCheckpoint===5?'FINAL CHECKPOINT':'CHECKPOINT '+nextCheckpoint+' CLEARED';$('toast').style.opacity='1';setTimeout(()=>$('toast').style.opacity='0',900);}
-if(t>=.985&&nextCheckpoint===5){raceFinished=true;started=false;if(!bestTime||raceElapsed<bestTime){bestTime=raceElapsed;localStorage.setItem('coastalApexBest',String(bestTime));}
+function updateRace(t,distance,lateral){if(raceFinished)return;raceElapsed=(performance.now()-raceStartedAt)/1000;$('raceTime').textContent=formatTime(raceElapsed);if(nextCheckpoint<checkpointTs.length&&previousRaceT<checkpointTs[nextCheckpoint]&&t>=checkpointTs[nextCheckpoint]&&Math.abs(lateral)<roadWidth*.49){nextCheckpoint++;$('checkpointText').textContent='CHECKPOINT '+nextCheckpoint+' / 5';$('raceFill').style.width=(nextCheckpoint/5*100)+'%';checkpointGates[nextCheckpoint-1].traverse(o=>{if(o.isMesh){o.material.color.setHex(0x79ffad);o.material.emissive.setHex(0x236b3d);}if(o.isPointLight)o.color.setHex(0x79ffad);});$('toast').textContent=nextCheckpoint===5?'FINAL CHECKPOINT':'CHECKPOINT '+nextCheckpoint+' CLEARED';$('toast').style.opacity='1';setTimeout(()=>$('toast').style.opacity='0',900);}
+previousRaceT=t;if(t>=.985&&nextCheckpoint===5){raceFinished=true;started=false;if(!bestTime||raceElapsed<bestTime){bestTime=raceElapsed;localStorage.setItem('coastalApexBest',String(bestTime));}
 $('panel').innerHTML='<div class="eyebrow">ROUTE COMPLETE</div><h1>FINISH!</h1><p>Your time: <b>'+formatTime(raceElapsed)+'</b><br>Best time: <b>'+formatTime(bestTime)+'</b><br>Race again and try to beat your best!</p><button id="play">RACE AGAIN</button><div id="smallnote">FIVE CHECKPOINTS · COASTAL APEX</div>';$('overlay').style.display='grid';$('overlay').style.opacity='1';$('play').addEventListener('click',restartRace);}}
 function restartRace(){raceFinished=false;nextCheckpoint=0;raceElapsed=0;raceStartedAt=performance.now();$('raceTime').textContent='00:00.0';$('checkpointText').textContent='CHECKPOINT 0 / 5';$('raceFill').style.width='0%';checkpointGates.forEach(g=>{g.material.color.setHex(0x62e7ee);g.material.emissive.setHex(0x145c65);});repair();state.pos.copy(roadPoint(.015)).add(new THREE.Vector3(0,.2,0));state.yaw=0;state.speed=0;state.steer=0;state.throttle=0;state.brake=0;state.gear=1;state.rpm=900;started=true;initAudio();if(audio&&audio.state==='suspended')audio.resume();$('overlay').style.opacity='0';setTimeout(()=>$('overlay').style.display='none',520);}
 
@@ -224,7 +224,7 @@ addEventListener('keyup',e=>{keys[e.code]=false;});
 function switchCamera(){cameraMode=(cameraMode+1)%3;$('cameraLabel').textContent=cameraNames[cameraMode];}
 function controls(){let gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;state.throttle=gas?1:0;state.brake=brake?1:0;state.steer=(right?1:0)-(left?1:0);hand=!!keys.Space;}
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const set=v=>{if(k==='camera'){if(v)switchCamera();return;}if(k==='gas')keys.KeyW=v;if(k==='brake')keys.KeyS=v;if(k==='left')keys.KeyA=v;if(k==='right')keys.KeyD=v;if(k==='hand')keys.Space=v;b.classList.toggle('active',v);};b.addEventListener('pointerdown',e=>{e.preventDefault();set(true);b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',()=>set(false));b.addEventListener('pointercancel',()=>set(false));b.addEventListener('lostpointercapture',()=>set(false));});
-$('play').addEventListener('click',()=>{raceStartedAt=performance.now();raceElapsed=0;nextCheckpoint=0;raceFinished=false;started=true;initAudio();if(audio&&audio.state==='suspended')audio.resume();$('overlay').style.opacity='0';setTimeout(()=>$('overlay').style.display='none',520);});
+$('play').addEventListener('click',()=>{raceStartedAt=performance.now();raceElapsed=0;nextCheckpoint=0;previousRaceT=.015;raceFinished=false;checkpointGates.forEach(g=>g.traverse(o=>{if(o.isMesh){o.material.color.setHex(0x62e7ee);o.material.emissive.setHex(0x145c65);}if(o.isPointLight)o.color.setHex(0x62e7ee);}));started=true;initAudio();if(audio&&audio.state==='suspended')audio.resume();$('overlay').style.opacity='0';setTimeout(()=>$('overlay').style.display='none',520);});
 const roadSamples=Array.from({length:301},(_,i)=>curve.getPointAt(i/300));
 function closestRoad(pos){
  let best=1e9,bestI=0;
@@ -233,12 +233,12 @@ function closestRoad(pos){
   if(d<best){best=d;bestI=i;}
  }
  const t=bestI/300;
- return {d:Math.sqrt(best),t,f:roadFrame(t)};
+ const f=roadFrame(t),lateral=pos.clone().sub(f.p).dot(f.n);return {d:Math.sqrt(best),t,f,lateral};
 }
 let last=performance.now(),elapsed=0;
 function update(dt){controls();const s=state;
  const gearRatios=[0,3.1,2.15,1.55,1.18,.92,.74],finalDrive=3.7;
- const roadInfo=closestRoad(s.pos),off=roadInfo.d>roadWidth*.5;updateRace(roadInfo.t,roadInfo.d);
+ const roadInfo=closestRoad(s.pos),off=roadInfo.d>roadWidth*.5;updateRace(roadInfo.t,roadInfo.d,roadInfo.lateral);
  const surface=off?(roadInfo.d>roadWidth*.5+4?.42:.72):1;
  const wheelSpeed=Math.abs(s.speed),maxSpeed=58;
  const torque=(s.rpm<6200?1:clamp(1-(s.rpm-6200)/1800,.3,1))*s.throttle;
