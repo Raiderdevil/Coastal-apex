@@ -33,7 +33,7 @@
 .touch.wide{width:70px;font-size:10px;letter-spacing:.08em}.touch:active,.touch.active{background:#75dce477}
 #rightPad{display:grid;grid-template-columns:repeat(2,58px);gap:8px}
 #raceHud{position:absolute;top:76px;left:18px;min-width:150px;padding:10px 13px;border:1px solid var(--line);border-radius:14px;background:var(--glass);font-size:11px;letter-spacing:.08em;color:#d8edf1}#raceHud strong{display:block;color:var(--cyan);font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums}#raceProgress{height:4px;background:#263941;border-radius:4px;margin-top:8px;overflow:hidden}#raceFill{height:100%;width:0;background:linear-gradient(90deg,#69e4ef,#e4e777)}#toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);font-size:11px;color:#ffe4b3;background:#24180fbb;border:1px solid #ffc77a55;padding:8px 13px;border-radius:30px;opacity:0;transition:opacity .2s}
-@media(max-width:700px){#raceHud{top:66px;left:12px;padding:8px 10px;min-width:125px}#raceHud strong{font-size:16px}#buttons{display:flex}#hint{bottom:88px;font-size:9px}#telemetry{right:12px;bottom:94px;min-width:150px;padding:11px 13px}#speed{font-size:42px}#damageBox{left:12px;bottom:94px;width:125px;padding:8px}.topline{top:12px;left:12px;right:12px}}
+@media(max-width:700px){#raceHud{top:66px;left:12px;padding:8px 10px;min-width:125px}#raceHud strong{font-size:16px}#buttons{display:flex;bottom:12px;padding:0 12px}.touch{width:54px;height:54px;border-radius:15px}#rightPad{grid-template-columns:repeat(2,54px);gap:7px}#hint{bottom:76px;font-size:8px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}#telemetry{right:12px;top:66px;bottom:auto;min-width:142px;padding:9px 11px}#speed{font-size:38px}#damageBox{left:12px;bottom:88px;width:118px;padding:7px}.topline{top:12px;left:12px;right:12px}}
 </style>
 </head>
 <body>
@@ -91,15 +91,20 @@ const roadWidth=15, roadLength=1200, segment=12;
 const roadGroup=new THREE.Group();scene.add(roadGroup);
 const road=new THREE.Mesh(new THREE.PlaneGeometry(roadWidth,roadLength,1,1),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,-.06,-roadLength/2+70);road.receiveShadow=true;roadGroup.add(road);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,1500),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-520);ground.receiveShadow=true;scene.add(ground);
-// Coastal ocean and beach scenery
-const oceanMat=new THREE.MeshStandardMaterial({color:0x176b88,metalness:.22,roughness:.24});
-const ocean=new THREE.Mesh(new THREE.PlaneGeometry(470,1500),oceanMat);
-ocean.rotation.x=-Math.PI/2;ocean.position.set(-310,-.16,-520);scene.add(ocean);
-const beachMat=new THREE.MeshStandardMaterial({color:0xcbb58b,roughness:1});
-const beach=new THREE.Mesh(new THREE.PlaneGeometry(22,1500),beachMat);
-beach.rotation.x=-Math.PI/2;beach.position.set(-66,-.155,-520);scene.add(beach);
-const waveMat=new THREE.MeshBasicMaterial({color:0x8bd6d9,transparent:true,opacity:.22});
-for(let i=0;i<38;i++){const wave=new THREE.Mesh(new THREE.BoxGeometry(150,.018,.045),waveMat);wave.position.set(-285,-.12,-35-i*27);scene.add(wave);}
+// Coastal shoreline placed beside the actual driving route.
+const oceanMat=new THREE.MeshStandardMaterial({color:0x087b9b,metalness:.12,roughness:.22});
+const ocean=new THREE.Mesh(new THREE.PlaneGeometry(520,1600),oceanMat);
+ocean.rotation.x=-Math.PI/2;ocean.position.set(340,-.13,-520);scene.add(ocean);
+const beachMat=new THREE.MeshStandardMaterial({color:0xd9c18e,roughness:.94});
+const beach=new THREE.Mesh(new THREE.PlaneGeometry(34,1600),beachMat);
+beach.rotation.x=-Math.PI/2;beach.position.set(68,-.145,-520);scene.add(beach);
+const shallowMat=new THREE.MeshStandardMaterial({color:0x39a6ad,roughness:.3,metalness:.08});
+const shallows=new THREE.Mesh(new THREE.PlaneGeometry(20,1600),shallowMat);
+shallows.rotation.x=-Math.PI/2;shallows.position.set(94,-.14,-520);scene.add(shallows);
+const waveMat=new THREE.MeshBasicMaterial({color:0xb8eff0,transparent:true,opacity:.3});
+for(let i=0;i<85;i++){const wave=new THREE.Mesh(new THREE.BoxGeometry(160,.018,.035),waveMat);wave.position.set(210,-.115,-25-i*18);scene.add(wave);}
+const duneMat=new THREE.MeshStandardMaterial({color:0x9d966e,roughness:1});
+for(let i=0;i<45;i++){const dune=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),duneMat);dune.scale.set(5+Math.random()*10,1+Math.random()*2,9+Math.random()*15);dune.position.set(88+Math.random()*35,-.1,-Math.random()*1450);scene.add(dune);}
 
 
 // A winding-looking coastal road made from connected, gently changing segments.
@@ -279,9 +284,9 @@ function updateCamera(dt){
  }else{
   if(cameraMode===0){
    const back=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw));
-   target=s.pos.clone().addScaledVector(back,8.5).add(new THREE.Vector3(0,4.1,0));
+   target=s.pos.clone().addScaledVector(back,6.8).add(new THREE.Vector3(0,3.0,0));
    look=s.pos.clone().add(new THREE.Vector3(0,1.1,0))
-    .addScaledVector(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),5);
+    .addScaledVector(new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),7);
   }else{
    target=car.localToWorld(new THREE.Vector3(0,1.62,-1.05));
    look=car.localToWorld(new THREE.Vector3(0,1.5,-25));
