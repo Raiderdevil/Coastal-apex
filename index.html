@@ -61,13 +61,13 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x78b9d0);
-scene.fog=new THREE.FogExp2(0x9bcbd0,.0021);
+scene.background=new THREE.Color(0x9fcddd);
+scene.fog=new THREE.FogExp2(0xa8cbd0,.00135);
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,1100);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.25:1.65));renderer.setSize(innerWidth,innerHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
-renderer.shadowMap.enabled=innerWidth>700;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.0:1.5));renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;
+renderer.shadowMap.enabled=innerWidth>900;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xd7f2ff,0x53634b,1.8));
@@ -77,7 +77,7 @@ const fill=new THREE.DirectionalLight(0x8fc9ef,.65);fill.position.set(70,35,-100
 function canvasTexture(draw,w=512,h=512,repeat=1){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=8;return t;}
 const asphaltTex=canvasTexture((x,w,h)=>{x.fillStyle='#343a3b';x.fillRect(0,0,w,h);for(let i=0;i<5000;i++){let v=Math.random()*75;x.fillStyle=`rgba(${v+35},${v+38},${v+38},${Math.random()*.25})`;let s=Math.random()*2+0.3;x.fillRect(Math.random()*w,Math.random()*h,s,s)}for(let i=0;i<30;i++){x.strokeStyle='rgba(180,190,185,.035)';x.lineWidth=1;x.beginPath();x.moveTo(Math.random()*w,Math.random()*h);x.lineTo(Math.random()*w,Math.random()*h);x.stroke()}},512,512,5);
 const grassTex=canvasTexture((x,w,h)=>{x.fillStyle='#536c47';x.fillRect(0,0,w,h);for(let i=0;i<4000;i++){x.fillStyle=Math.random()>.5?'rgba(159,169,98,.18)':'rgba(20,48,29,.25)';x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,2+Math.random()*5)}},256,256,12);
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,color:0x9aa0a0,roughness:.28,metalness:.08});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,color:0x9aa0a0,roughness:.82,metalness:.015});
 const grassMat=new THREE.MeshStandardMaterial({map:grassTex,color:0xb0bda0,roughness:1});
 const whiteMat=new THREE.MeshStandardMaterial({color:0xe8e4d6,roughness:.7});
 const yellowMat=new THREE.MeshStandardMaterial({color:0xe7bb60,roughness:.6});
@@ -127,7 +127,7 @@ function makeCoastStrip(inner,outer,material,yOffset){
  const m=new THREE.Mesh(g,material);m.receiveShadow=true;scene.add(m);
 }
 const beachMat=new THREE.MeshStandardMaterial({color:0xd7bd89,roughness:1,side:THREE.DoubleSide});
-const seaMat=new THREE.MeshStandardMaterial({color:0x087f9e,roughness:.25,metalness:.12,side:THREE.DoubleSide});
+const seaMat=new THREE.MeshStandardMaterial({color:0x087f9e,roughness:.2,metalness:.18,side:THREE.DoubleSide});
 makeCoastStrip(12,31,beachMat,-.19);
 makeCoastStrip(31,230,seaMat,-.18);
 
@@ -217,6 +217,54 @@ for(let i=0;i<26;i++){
  ridge.position.set(side*(125+Math.random()*100),h*.43-4,-Math.random()*1120);
  ridge.rotation.y=Math.random()*3;
  scene.add(ridge);
+}
+
+
+// COASTAL APEX: optimized tropical scenery
+{
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x79543a,roughness:1});
+ const leafMat=new THREE.MeshStandardMaterial({color:0x26704d,roughness:.85});
+ const rockMat=new THREE.MeshStandardMaterial({color:0x626b69,roughness:1});
+ const trunkGeo=new THREE.CylinderGeometry(.16,.25,5.5,7);
+ const leafGeo=new THREE.ConeGeometry(.22,4.2,5);
+ const rockGeo=new THREE.DodecahedronGeometry(1,0);
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,28);
+ const leaves=new THREE.InstancedMesh(leafGeo,leafMat,196);
+ const rocks=new THREE.InstancedMesh(rockGeo,rockMat,70);
+ const dummy=new THREE.Object3D();
+ let ti=0,li=0,ri=0;
+ for(let i=0;i<28;i++){
+  const t=.04+i*.033;
+  const f=roadFrame(Math.min(.98,t));
+  const side=i%2===0?-1:1;
+  const p=f.p.clone().addScaledVector(f.n,side*(22+(i%3)*5));
+  dummy.position.set(p.x,2.65,p.z);
+  dummy.rotation.set(0,0,side*.08);
+  dummy.scale.set(1,1,1);
+  dummy.updateMatrix();trunks.setMatrixAt(ti++,dummy.matrix);
+  for(let j=0;j<7;j++){
+   const a=j*Math.PI*2/7;
+   dummy.position.set(p.x+Math.cos(a)*1.35,5.3,p.z+Math.sin(a)*1.35);
+   dummy.rotation.set(0,-a,Math.PI/2);
+   dummy.scale.set(1,.55,1);
+   dummy.updateMatrix();leaves.setMatrixAt(li++,dummy.matrix);
+  }
+ }
+ for(let i=0;i<70;i++){
+  const t=.03+(i/70)*.92;
+  const f=roadFrame(t);
+  const side=i%2===0?-1:1;
+  const p=f.p.clone().addScaledVector(f.n,side*(13+(i%5)*2.2));
+  dummy.position.set(p.x,.3+(i%3)*.08,p.z);
+  dummy.rotation.set(i*.31,i*.73,i*.19);
+  const sc=.5+(i%4)*.18;
+  dummy.scale.set(sc,sc*.55,sc);
+  dummy.updateMatrix();rocks.setMatrixAt(ri++,dummy.matrix);
+ }
+ trunks.instanceMatrix.needsUpdate=true;
+ leaves.instanceMatrix.needsUpdate=true;
+ rocks.instanceMatrix.needsUpdate=true;
+ scene.add(trunks,leaves,rocks);
 }
 
 // Tunnel at a distant section, with dark portal and repeated structural ribs.
@@ -417,7 +465,7 @@ function updateCamera(dt){
 function updateParticles(dt){let i=0;for(let p=particles.length-1;p>=0;p--){const q=particles[p];q.life-=dt;q.v.y-=12*dt;q.p.addScaledVector(q.v,dt);if(q.life<=0){particles.splice(p,1);continue;}particlePositions[i++*3]=q.p.x;particlePositions[(i-1)*3+1]=q.p.y;particlePositions[(i-1)*3+2]=q.p.z;}particleGeo.setDrawRange(0,i);particleGeo.attributes.position.needsUpdate=true;particleMat.opacity=.9;}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min(.033,(now-last)/1000||.016);last=now;elapsed+=dt;if(started)update(dt);else{camera.position.set(0,7,15);camera.lookAt(0,0,0);}renderer.render(scene,camera);}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.25:1.65));});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.0:1.5));});
 </script>
 </body>
 </html>
