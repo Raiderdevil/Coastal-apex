@@ -405,9 +405,9 @@ function update(dt){controls();const s=state;
  const gearRatios=[0,3.1,2.15,1.55,1.18,.92,.74],finalDrive=3.7;
  const roadInfo=closestRoad(s.pos),off=roadInfo.d>roadWidth*.5;updateRace(roadInfo.t,roadInfo.d,roadInfo.lateral);
  const surface=off?(roadInfo.d>roadWidth*.5+4?.42:.72):1;
- const wheelSpeed=Math.abs(s.speed),maxSpeed=58;
+ const wheelSpeed=Math.abs(s.speed),maxSpeed=78;
  const torque=(s.rpm<6200?1:clamp(1-(s.rpm-6200)/1800,.3,1))*s.throttle;
- const accel=torque*6.4/(1+Math.max(0,s.gear-1)*.06)*surface;
+ const accel=torque*8.2/(1+Math.max(0,s.gear-1)*.06)*surface;
  const braking=s.brake*13.5;
  const drag=.22+wheelSpeed*.012+wheelSpeed*wheelSpeed*.0022; s.speed+=(accel-braking-Math.sign(s.speed)*drag)*dt;
  // Natural rolling and aerodynamic drag now control coasting.
@@ -415,10 +415,11 @@ function update(dt){controls();const s=state;
  const ratio=gearRatios[s.gear]||3.1;s.rpm=clamp(900+Math.abs(s.speed)*ratio*finalDrive*38,900,7600);
  if(!manual){if(s.rpm>6900&&s.gear<6)s.gear++;if(s.rpm<2600&&s.gear>1)s.gear--;}
  const steerLimit=lerp(.42,.12,clamp(Math.abs(s.speed)/75,0,1));const steerTarget=s.steer*steerLimit;s.steerAngle=lerp(s.steerAngle||0,steerTarget,1-Math.exp(-5.5*dt));
- const grip=surface*(hand?.72:1)*(1-clamp(Math.abs(s.speed)*.0015,0,.18));
+ const grip=surface*(hand?.28:1)*(1-clamp(Math.abs(s.speed)*.0012,0,.16));
  const wheelbase=2.85;const yawRate=clamp(s.speed*Math.tan(s.steerAngle)/wheelbase,-10/Math.max(8,Math.abs(s.speed)),10/Math.max(8,Math.abs(s.speed)))*grip;s.yaw-=yawRate*dt;
- s.slip=clamp(Math.abs(s.steerAngle*s.speed)*.12+(hand&&Math.abs(s.steer)>.1?.5:0),0,1);
- const forward=new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw));s.pos.addScaledVector(forward,s.speed*dt);
+ s.slip=clamp(Math.abs(s.steerAngle*s.speed)*.12+(hand&&Math.abs(s.speed)>5?.75:0),0,1);
+ s.drift=lerp(s.drift||0,hand&&Math.abs(s.speed)>5?clamp(s.steer*.72,-.72,.72):0,1-Math.exp(-(hand?2.8:1.7)*dt));
+ const forward=new THREE.Vector3(-Math.sin(s.yaw),0,-Math.cos(s.yaw));const sideways=new THREE.Vector3(-Math.cos(s.yaw),0,Math.sin(s.yaw));s.pos.addScaledVector(forward,s.speed*dt);s.pos.addScaledVector(sideways,s.speed*s.drift*dt);
  // Keep gravity and suspension responsive; road height follows the sampled highway.
  const targetY=roadInfo.f?roadInfo.f.p.y+.16:0;s.vertical=lerp(s.vertical,(targetY-s.pos.y)*8,Math.min(1,dt*5));s.pos.y+=s.vertical*dt;
  s.pitch=lerp(s.pitch,(s.brake*.09-s.throttle*.035)*Math.min(1,Math.abs(s.speed)/12),dt*4);
